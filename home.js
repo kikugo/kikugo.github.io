@@ -10,9 +10,14 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Dot portrait. The avatar image is redrawn as a cloud of dots that scatter
-  // away from the cursor (or a tap) and drift back. The <img> stays in the page
-  // for its alt text, and for anyone who prefers reduced motion.
+  // Pixel portrait. At rest the canvas shows the avatar exactly as the photo.
+  // Every screen pixel of it is also a particle: near the cursor (or a tap) the
+  // pixels lift off as dots and scatter, then fly home and the photo is whole
+  // again. On load they fly in from a cloud. The <img> stays in the page for
+  // its alt text, and for anyone who prefers reduced motion.
+  //
+  // Pixels are written straight into an ImageData buffer, which keeps tens of
+  // thousands of particles at full frame rate. Only moving pixels are touched.
   // ---------------------------------------------------------------------------
   (function portrait() {
     const box = document.querySelector('.avatar');
@@ -24,106 +29,170 @@
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
 
-    let dots = [];
-    let size = 0;
+    let W = 0;            // canvas side in device pixels
     let dpr = 1;
-    let stepD = 2;
-    let dotD = 1.5;
+    let src = null;       // the photo, as pixels
+    let out = null;       // the frame being drawn
+    let idxOf = null;     // device pixel -> particle id, or -1
+    let home, px, py, vx, vy, active, list;
+    let count = 0;        // particles in motion, listed in list[0..count)
     let pointer = null;
     let running = false;
     let visible = true;
+    let built = false;
+
+    function activate(i) {
+      if (active[i]) return;
+      active[i] = 1;
+      list[count++] = i;
+    }
 
     function build() {
-      size = box.clientWidth;
+      const size = box.clientWidth;
       if (!size || !img.naturalWidth) return;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = canvas.height = Math.round(size * dpr);
+      W = Math.round(size * dpr);
+      canvas.width = canvas.height = W;
 
-      // Dots sit on whole device pixels, one every 2 pixels and 1.5 wide, the
-      // same pattern for every dot. Off-pixel dots blur into a moiré grid, so
-      // the matrix stays exact. On a retina screen that is about 14,000 dots.
-      stepD = 2;
-      dotD = 1.5;
-      const step = stepD / dpr; // the same spacing in CSS px
-      const n = Math.floor(size / step);
-      const sample = document.createElement('canvas');
-      sample.width = sample.height = n;
-      const sctx = sample.getContext('2d', { willReadFrequently: true });
-      sctx.drawImage(img, 0, 0, n, n);
-      const px = sctx.getImageData(0, 0, n, n).data;
+      const off = document.createElement('canvas');
+      off.width = off.height = W;
+      const octx = off.getContext('2d', { willReadFrequently: true });
+      octx.imageSmoothingQuality = 'high';
+      octx.drawImage(img, 0, 0, W, W);
+      src = octx.getImageData(0, 0, W, W);
+      out = ctx.createImageData(W, W);
 
-      const r = size / 2;
-      const fresh = dots.length === 0;
-      dots = [];
-      for (let y = 0; y < n; y++) {
-        for (let x = 0; x < n; x++) {
-          const i = (y * n + x) * 4;
-          const R = px[i], G = px[i + 1], B = px[i + 2];
-          const lum = (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255;
-          if (lum < 0.1) continue;
-          const hx = x * step;
-          const hy = y * step;
-          if ((hx + step / 2 - r) ** 2 + (hy + step / 2 - r) ** 2 > r * r) continue;
-          // Every dot is the same size, so the colour carries the brightness;
-          // a small lift keeps dark tones from vanishing.
-          const lift = (c) => Math.min(255, Math.round(c * 0.95 + 14));
-          const a = Math.random() * Math.PI * 2;
-          const spread = fresh ? size * (0.35 + Math.random() * 0.4) : 0;
-          dots.push({
-            hx, hy,
-            x: hx + Math.cos(a) * spread,
-            y: hy + Math.sin(a) * spread,
-            vx: 0, vy: 0,
-            c: `rgb(${lift(R)},${lift(G)},${lift(B)})`,
-          });
+      // Near-black pixels stay put: moving black over black shows nothing.
+      const d = src.data;
+      const r = W / 2;
+      const ids = [];
+      idxOf = new Int32Array(W * W).fill(-1);
+      for (let y = 0; y < W; y++) {
+        for (let x = 0; x < W; x++) {
+          if ((x + 0.5 - r) ** 2 + (y + 0.5 - r) ** 2 > r * r) continue;
+          const p = y * W + x;
+          const lum = (0.2126 * d[p * 4] + 0.7152 * d[p * 4 + 1] + 0.0722 * d[p * 4 + 2]) / 255;
+          if (lum < 0.06) continue;
+          idxOf[p] = ids.length;
+          ids.push(p);
         }
       }
+      const n = ids.length;
+      home = Int32Array.from(ids);
+      px = new Float32Array(n);
+      py = new Float32Array(n);
+      vx = new Float32Array(n);
+      vy = new Float32Array(n);
+      active = new Uint8Array(n);
+      list = new Int32Array(n);
+      count = 0;
+      for (let i = 0; i < n; i++) {
+        px[i] = home[i] % W;
+        py[i] = (home[i] / W) | 0;
+      }
+
+      // First build only: every pixel starts somewhere in a loose cloud.
+      if (!built) {
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spread = W * (0.3 + Math.random() * 0.45);
+          px[i] += Math.cos(a) * spread;
+          py[i] += Math.sin(a) * spread;
+          activate(i);
+        }
+      }
+      built = true;
       if (!canvas.isConnected) {
         box.appendChild(canvas);
         box.classList.add('has-dots');
       }
+      render();
       kick();
     }
 
-    function frame() {
-      const radius = size * 0.24;
-      let moving = false;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const d of dots) {
-        if (pointer) {
-          const dx = d.x - pointer.x;
-          const dy = d.y - pointer.y;
-          const dist = Math.hypot(dx, dy) || 0.001;
-          if (dist < radius) {
-            const f = (1 - dist / radius) * pointer.force;
-            d.vx += (dx / dist) * f;
-            d.vy += (dy / dist) * f;
-          }
+    function push() {
+      const R = W * 0.22;
+      const { x: cx, y: cy, force } = pointer;
+      // Wake every resting pixel whose home is under the cursor.
+      const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(W - 1, Math.ceil(cx + R));
+      const y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(W - 1, Math.ceil(cy + R));
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i = idxOf[y * W + x];
+          if (i >= 0 && !active[i] && (x - cx) ** 2 + (y - cy) ** 2 < R * R) activate(i);
         }
-        d.vx = (d.vx + (d.hx - d.x) * 0.05) * 0.84;
-        d.vy = (d.vy + (d.hy - d.y) * 0.05) * 0.84;
-        d.x += d.vx;
-        d.y += d.vy;
-        if (Math.abs(d.vx) + Math.abs(d.vy) > 0.02 || Math.abs(d.hx - d.x) + Math.abs(d.hy - d.y) > 0.1) moving = true;
-        ctx.fillStyle = d.c;
-        ctx.fillRect(Math.round(d.x * dpr), Math.round(d.y * dpr), dotD, dotD);
       }
-      // A tap is a single push, so it fades out after one frame.
+      // Push every moving pixel by where it is now.
+      for (let j = 0; j < count; j++) {
+        const i = list[j];
+        const dx = px[i] - cx;
+        const dy = py[i] - cy;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        if (dist < R) {
+          const f = (1 - dist / R) * force * dpr;
+          vx[i] += (dx / dist) * f;
+          vy[i] += (dy / dist) * f;
+        }
+      }
+    }
+
+    function step() {
+      let k = 0;
+      for (let j = 0; j < count; j++) {
+        const i = list[j];
+        const hx = home[i] % W;
+        const hy = (home[i] / W) | 0;
+        vx[i] = (vx[i] + (hx - px[i]) * 0.05) * 0.84;
+        vy[i] = (vy[i] + (hy - py[i]) * 0.05) * 0.84;
+        px[i] += vx[i];
+        py[i] += vy[i];
+        if (Math.abs(vx[i]) + Math.abs(vy[i]) < 0.05 && Math.abs(hx - px[i]) + Math.abs(hy - py[i]) < 0.5) {
+          px[i] = hx; py[i] = hy; vx[i] = 0; vy[i] = 0; active[i] = 0;  // home: back in the photo
+        } else {
+          list[k++] = i;
+        }
+      }
+      count = k;
+    }
+
+    function render() {
+      const o = out.data;
+      const s = src.data;
+      o.set(s);
+      // Holes where moving pixels came from, then the pixels where they are now.
+      for (let j = 0; j < count; j++) o[home[list[j]] * 4 + 3] = 0;
+      for (let j = 0; j < count; j++) {
+        const i = list[j];
+        const x = Math.round(px[i]);
+        const y = Math.round(py[i]);
+        if (x < 0 || y < 0 || x >= W || y >= W) continue;
+        const q = (y * W + x) * 4;
+        const h = home[i] * 4;
+        o[q] = s[h]; o[q + 1] = s[h + 1]; o[q + 2] = s[h + 2]; o[q + 3] = 255;
+      }
+      ctx.putImageData(out, 0, 0);
+    }
+
+    function frame() {
+      if (pointer) push();
+      step();
+      render();
+      // A tap is a single push, so it ends after one frame.
       if (pointer && pointer.once) pointer = null;
-      if ((moving || pointer) && visible) requestAnimationFrame(frame);
+      if ((count > 0 || pointer) && visible) requestAnimationFrame(frame);
       else running = false;
     }
 
     function kick() {
-      if (running || !visible) return;
+      if (running || !visible || !src) return;
       running = true;
       requestAnimationFrame(frame);
     }
 
     function at(e) {
       const rect = canvas.getBoundingClientRect();
-      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      const k = W / rect.width;
+      return { x: (e.clientX - rect.left) * k, y: (e.clientY - rect.top) * k };
     }
 
     box.addEventListener('pointermove', (e) => {
