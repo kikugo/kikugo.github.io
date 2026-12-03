@@ -68,6 +68,19 @@
       "Transforme la photo d'un menu en une version illustrée à parcourir, avec un chatbot diététique.",
     'The thesis results behind Reel History are on <a href="research.html">the research page</a>.':
       'Les résultats de mémoire derrière Reel History sont sur <a href="research.html">la page recherche</a>.',
+    'open to work': 'disponible',
+    'github activity': 'activité github',
+    'less': 'moins',
+    'more': 'plus',
+    'to': 'à',
+    'from': 'de',
+    'subject': 'objet',
+    'send': 'envoyer',
+    'opens your mail app': 'ouvre votre messagerie',
+    'your name, company': 'votre nom, entreprise',
+    "What's this about?": "C'est à quel sujet ?",
+    'Hi Karthik, we have an AI engineering role that fits your work...':
+      'Bonjour Karthik, nous avons un poste d’ingénieur IA qui correspond à votre profil...',
     'Contact': 'Contact',
     'Get in Touch': 'Me contacter',
     'Interested in collaborating? Feel free to reach out.': "Envie de collaborer ? N'hésitez pas à m'écrire.",
@@ -173,6 +186,11 @@
       const en = el.dataset.i18nAttr;
       el.title = en;
       if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', en);
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+      if (!el.dataset.i18nPh) el.dataset.i18nPh = el.placeholder;
+      const en = el.dataset.i18nPh;
+      el.placeholder = lang === 'fr' && FR[norm(en)] ? FR[norm(en)] : en;
     });
     document.documentElement.lang = lang;
     document.querySelectorAll('.lang-switch button').forEach((b) =>

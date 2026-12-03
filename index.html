@@ -114,6 +114,10 @@
       animation-delay: 0.6s;
     }
 
+    section:nth-child(n+7) {
+      animation-delay: 0.7s;
+    }
+
     .hero {
       display: flex;
       justify-content: space-between;
@@ -132,6 +136,7 @@
     .hero-text p {
       color: var(--muted);
       font-size: 0.875rem;
+      text-wrap: balance;
     }
 
     .hero-text .age {
@@ -140,8 +145,8 @@
     }
 
     .avatar {
-      width: 7rem;
-      height: 7rem;
+      width: 11rem;
+      height: 11rem;
       border-radius: 9999px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -159,6 +164,64 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+
+    .avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    /* home.js redraws the avatar as dots that scatter from the cursor. */
+    .avatar {
+      position: relative;
+    }
+
+    .avatar.has-dots {
+      background: var(--bg);
+      cursor: crosshair;
+    }
+
+    .avatar.has-dots img {
+      visibility: hidden;
+    }
+
+    .avatar-dots {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* "open to work", stamped over the avatar's corner. */
+    .stamp {
+      position: absolute;
+      left: 50%;
+      bottom: -0.875rem;
+      z-index: 2;
+      padding: 0.2rem 0.5rem;
+      font-size: 0.625rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      color: #86efac;
+      text-decoration: none;
+      background: rgba(10, 10, 10, 0.88);
+      border: 1.5px solid currentColor;
+      outline: 1px solid rgba(134, 239, 172, 0.45);
+      outline-offset: 2px;
+      border-radius: 3px;
+      transform: translateX(-50%) rotate(-8deg);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .stamp:hover {
+      transform: translateX(-50%) rotate(-3deg) scale(1.05);
+    }
+
+    .stamp:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 3px;
     }
 
     h2 {
@@ -327,8 +390,7 @@
     }
 
     .project-links a:focus-visible,
-    .dock-item:focus-visible,
-    .email-btn:focus-visible {
+    .dock-item:focus-visible {
       outline: 2px solid var(--text);
       outline-offset: 2px;
     }
@@ -510,24 +572,205 @@
       margin: 0 auto 1.5rem;
     }
 
-    .email-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 2.5rem;
-      padding: 0 2rem;
-      font-size: 0.875rem;
-      font-weight: 500;
-      border-radius: calc(0.5rem - 2px);
-      background: var(--accent);
-      color: var(--bg);
+    /* Contribution calendar (home.js draws the SVG). */
+    .gh-card {
+      display: block;
+      padding: 1rem 1rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--surface);
+      color: var(--muted);
       text-decoration: none;
-      box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      transition: all 0.15s;
+      transition: border-color 0.15s;
     }
 
-    .email-btn:hover {
+    .gh-card:hover {
+      border-color: #3a3a3a;
+    }
+
+    .gh-card:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .gh-calendar {
+      min-height: 6.5rem;
+    }
+
+    .gh-calendar svg {
+      display: block;
+      height: auto;
+    }
+
+    .gh-month {
+      fill: var(--muted);
+      font-size: 8px;
+    }
+
+    .gh-l0 { fill: #1f1f1f; background: #1f1f1f; }
+    .gh-l1 { fill: #3a3a3a; background: #3a3a3a; }
+    .gh-l2 { fill: #6b6b6b; background: #6b6b6b; }
+    .gh-l3 { fill: #a3a3a3; background: #a3a3a3; }
+    .gh-l4 { fill: #f5f5f5; background: #f5f5f5; }
+
+    .gh-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 0.625rem;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gh-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .gh-legend i {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+    }
+
+    .gh-legend span:first-child {
+      margin-right: 3px;
+    }
+
+    .gh-legend span:last-child {
+      margin-left: 3px;
+    }
+
+    /* Compose-style contact box. Sending opens the visitor's mail app. */
+    .compose {
+      max-width: 34rem;
+      margin: 0 auto;
+      text-align: left;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .compose-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0 1rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.875rem;
+    }
+
+    .compose-row:focus-within,
+    .compose textarea:focus {
+      background: #181818;
+    }
+
+    .compose-label {
+      width: 3.75rem;
+      flex-shrink: 0;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+
+    .compose-to {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .compose-to:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .compose input,
+    .compose textarea {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.875rem;
+    }
+
+    .compose input {
+      align-self: stretch;
+    }
+
+    .compose textarea {
+      display: block;
+      width: 100%;
+      padding: 0.875rem 1rem;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .compose ::placeholder {
+      color: #6b6b6b;
+    }
+
+    .compose-copy,
+    .compose-send {
+      border: 0;
+      font: inherit;
+      cursor: pointer;
+      border-radius: calc(0.5rem - 2px);
+    }
+
+    .compose-copy {
+      min-height: 2rem;
+      padding: 0 0.5rem;
+      background: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .compose-copy:hover {
+      color: var(--text);
+    }
+
+    .compose-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.5rem 0.5rem 0.5rem 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .compose-note {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .compose-send {
+      height: 2.5rem;
+      padding: 0 1.25rem;
+      background: var(--accent);
+      color: var(--bg);
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+
+    .compose-send:hover {
       background: rgba(255, 255, 255, 0.9);
+    }
+
+    .compose-copy:focus-visible,
+    .compose-send:focus-visible,
+    .compose-to:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
     }
 
     /* Dock Navigation */
@@ -653,14 +896,46 @@
         font-size: 2rem;
       }
 
+      /* Clear the EN/FR switch that sits above the avatar's corner. */
+      .avatar-wrap {
+        margin-top: 1.25rem;
+      }
+
       .avatar {
-        width: 5rem;
-        height: 5rem;
+        width: 6.5rem;
+        height: 6.5rem;
         font-size: 1.75rem;
       }
 
       .contact-section h2 {
         font-size: 2rem;
+      }
+
+      .contact-section {
+        padding: 3rem 0;
+      }
+
+      .stamp {
+        bottom: -1rem;
+        font-size: 0.5625rem;
+        padding: 0.15rem 0.4rem;
+      }
+
+      .compose-row {
+        gap: 0.5rem;
+        padding: 0 0.25rem 0 0.75rem;
+      }
+
+      .compose-label {
+        width: 3.25rem;
+      }
+
+      .compose-to {
+        font-size: 0.8125rem;
+      }
+
+      .compose textarea {
+        padding: 0.75rem;
       }
 
       .contact-section p {
@@ -749,9 +1024,12 @@
             ask my ai about me <span class="concierge-arrow" aria-hidden="true">&rarr;</span>
           </button>
         </div>
-        <div class="avatar"><img id="avatar" alt="Karthik" width="272" height="272" fetchpriority="high"><script>
-            document.getElementById('avatar').src = 'images/avatar-' + (1 + Math.floor(Math.random() * 7)) + '.jpg';
-          </script><noscript><img src="images/avatar-1.jpg" alt="Karthik" width="272" height="272"></noscript></div>
+        <div class="avatar-wrap">
+          <div class="avatar"><img id="avatar" alt="Karthik" width="272" height="272" fetchpriority="high"><script>
+              document.getElementById('avatar').src = 'images/avatar-' + (1 + Math.floor(Math.random() * 7)) + '.jpg';
+            </script><noscript><img src="images/avatar-1.jpg" alt="Karthik" width="272" height="272"></noscript></div>
+          <a class="stamp" href="#contact" data-i18n>open to work</a>
+        </div>
       </div>
     </section>
 
@@ -767,6 +1045,18 @@
         recruitment backend were mine: orchestration, APIs, data pipelines. These days most of what I build
         sits around large language models, mainly RAG and agentic systems.
       </p>
+    </section>
+
+    <!-- GitHub activity: data/contributions.json is refreshed nightly by a workflow -->
+    <section id="github" hidden>
+      <h2>github activity</h2>
+      <a class="gh-card" href="https://github.com/kikugo" target="_blank" rel="noopener noreferrer">
+        <div id="gh-calendar" class="gh-calendar"></div>
+        <div class="gh-foot">
+          <span id="gh-total"></span>
+          <span class="gh-legend" aria-hidden="true"><span data-i18n>less</span><i class="gh-l0"></i><i class="gh-l1"></i><i class="gh-l2"></i><i class="gh-l3"></i><i class="gh-l4"></i><span data-i18n>more</span></span>
+        </div>
+      </a>
     </section>
 
     <!-- Experience Section -->
@@ -995,9 +1285,26 @@
       <div class="contact-badge">Contact</div>
       <h2>Get in Touch</h2>
       <p>Interested in collaborating? Feel free to reach out.</p>
-      <a class="email-btn" href="mailto:karthikchangal39@gmail.com">
-        karthikchangal39@gmail.com
-      </a>
+      <form class="compose" id="compose" data-to="karthikchangal39@gmail.com">
+        <div class="compose-row">
+          <span class="compose-label" data-i18n>to</span>
+          <a class="compose-to" href="mailto:karthikchangal39@gmail.com">karthikchangal39@gmail.com</a>
+          <button type="button" class="compose-copy" hidden>copy</button>
+        </div>
+        <label class="compose-row">
+          <span class="compose-label" data-i18n>from</span>
+          <input name="from" type="text" autocomplete="name" placeholder="your name, company" data-i18n-ph>
+        </label>
+        <label class="compose-row">
+          <span class="compose-label" data-i18n>subject</span>
+          <input name="subject" type="text" placeholder="What's this about?" data-i18n-ph>
+        </label>
+        <textarea name="body" rows="5" aria-label="Message" placeholder="Hi Karthik, we have an AI engineering role that fits your work..." data-i18n-ph></textarea>
+        <div class="compose-foot">
+          <span class="compose-note" data-i18n>opens your mail app</span>
+          <button type="submit" class="compose-send"><span data-i18n>send</span> <span aria-hidden="true">&rarr;</span></button>
+        </div>
+      </form>
     </section>
 
   </main>
@@ -1119,6 +1426,7 @@
 
   <script type="module" src="assistant/assistant.js"></script>
   <script src="i18n.js"></script>
+  <script src="home.js" defer></script>
 </body>
 
 </html>
