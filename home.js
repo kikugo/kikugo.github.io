@@ -27,6 +27,8 @@
     let dots = [];
     let size = 0;
     let dpr = 1;
+    let stepD = 2;
+    let dotD = 1.5;
     let pointer = null;
     let running = false;
     let visible = true;
@@ -37,7 +39,12 @@
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = canvas.height = Math.round(size * dpr);
 
-      const step = size > 100 ? 2.3 : 2; // CSS px between dots
+      // Dots sit on whole device pixels, one every 2 pixels and 1.5 wide, the
+      // same pattern for every dot. Off-pixel dots blur into a moiré grid, so
+      // the matrix stays exact. On a retina screen that is about 14,000 dots.
+      stepD = 2;
+      dotD = 1.5;
+      const step = stepD / dpr; // the same spacing in CSS px
       const n = Math.floor(size / step);
       const sample = document.createElement('canvas');
       sample.width = sample.height = n;
@@ -53,12 +60,13 @@
           const i = (y * n + x) * 4;
           const R = px[i], G = px[i + 1], B = px[i + 2];
           const lum = (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255;
-          if (lum < 0.06) continue;
-          const hx = (x + 0.5 + (Math.random() - 0.5) * 0.7) * step;
-          const hy = (y + 0.5 + (Math.random() - 0.5) * 0.7) * step;
-          if ((hx - r) ** 2 + (hy - r) ** 2 > r * r) continue;
-          // Lift the colour a little so dark tones still read as dots.
-          const lift = (c) => Math.min(255, Math.round(c * 0.75 + 60));
+          if (lum < 0.1) continue;
+          const hx = x * step;
+          const hy = y * step;
+          if ((hx + step / 2 - r) ** 2 + (hy + step / 2 - r) ** 2 > r * r) continue;
+          // Every dot is the same size, so the colour carries the brightness;
+          // a small lift keeps dark tones from vanishing.
+          const lift = (c) => Math.min(255, Math.round(c * 0.95 + 14));
           const a = Math.random() * Math.PI * 2;
           const spread = fresh ? size * (0.35 + Math.random() * 0.4) : 0;
           dots.push({
@@ -66,7 +74,6 @@
             x: hx + Math.cos(a) * spread,
             y: hy + Math.sin(a) * spread,
             vx: 0, vy: 0,
-            s: step * (0.12 + 0.24 * Math.sqrt(lum)),
             c: `rgb(${lift(R)},${lift(G)},${lift(B)})`,
           });
         }
@@ -81,8 +88,8 @@
     function frame() {
       const radius = size * 0.24;
       let moving = false;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size, size);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       for (const d of dots) {
         if (pointer) {
           const dx = d.x - pointer.x;
@@ -100,7 +107,7 @@
         d.y += d.vy;
         if (Math.abs(d.vx) + Math.abs(d.vy) > 0.02 || Math.abs(d.hx - d.x) + Math.abs(d.hy - d.y) > 0.1) moving = true;
         ctx.fillStyle = d.c;
-        ctx.fillRect(d.x - d.s, d.y - d.s, d.s * 2, d.s * 2);
+        ctx.fillRect(Math.round(d.x * dpr), Math.round(d.y * dpr), dotD, dotD);
       }
       // A tap is a single push, so it fades out after one frame.
       if (pointer && pointer.once) pointer = null;
