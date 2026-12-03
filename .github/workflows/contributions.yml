@@ -1,0 +1,45 @@
+name: contributions
+
+# Refresh data/contributions.json, which the home page's contribution calendar
+# reads. Nightly on main; on pull requests that touch the script it only checks
+# that the fetch still works.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/contributions.mjs
+      - .github/workflows/contributions.yml
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the fetch
+        if: github.event_name == 'pull_request'
+        run: node scripts/contributions.mjs --check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fetch and commit
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/contributions.mjs
+          if git diff --quiet data/contributions.json; then
+            echo "no change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/contributions.json
+          git commit -m "updated the contribution calendar"
+          git push
