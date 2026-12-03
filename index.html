@@ -136,6 +136,7 @@
     .hero-text p {
       color: var(--muted);
       font-size: 0.875rem;
+      text-wrap: balance;
     }
 
     .hero-text .age {
@@ -144,8 +145,8 @@
     }
 
     .avatar {
-      width: 8.5rem;
-      height: 8.5rem;
+      width: 11rem;
+      height: 11rem;
       border-radius: 9999px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -895,9 +896,14 @@
         font-size: 2rem;
       }
 
+      /* Clear the EN/FR switch that sits above the avatar's corner. */
+      .avatar-wrap {
+        margin-top: 1.25rem;
+      }
+
       .avatar {
-        width: 5.5rem;
-        height: 5.5rem;
+        width: 6.5rem;
+        height: 6.5rem;
         font-size: 1.75rem;
       }
 
