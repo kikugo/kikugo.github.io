@@ -62,6 +62,12 @@
       --accent: #ffffff;
     }
 
+    /* Set on both, so body itself clips the avatar's dust and phones do not
+       widen the page to fit it. */
+    html {
+      overflow-x: hidden;
+    }
+
     body {
       background: var(--bg);
       color: var(--text);
@@ -69,6 +75,7 @@
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
       padding-bottom: 120px;
+      overflow-x: clip;
     }
 
     main {
@@ -126,6 +133,12 @@
       margin-bottom: 2rem;
     }
 
+    /* Above the dust flying into the avatar. */
+    .hero-text {
+      position: relative;
+      z-index: 2;
+    }
+
     .hero-text h1 {
       font-size: 3rem;
       font-weight: 700;
@@ -171,25 +184,30 @@
       flex-shrink: 0;
     }
 
-    /* home.js redraws the avatar as dots that scatter from the cursor. */
+    /* portrait.js turns the avatar into pixels that fly in, scatter and re-form. */
     .avatar {
       position: relative;
     }
 
     .avatar.has-dots {
       background: var(--bg);
-      cursor: crosshair;
+      cursor: pointer;
     }
 
     .avatar.has-dots img {
       visibility: hidden;
     }
 
+    .avatar.has-dots:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 3px;
+    }
+
+    /* Three avatars wide, so the dust can leave the circle. portrait.js sizes it. */
     .avatar-dots {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      z-index: 1;
+      pointer-events: none;
     }
 
     /* "open to work", stamped over the avatar's corner. */
@@ -1426,6 +1444,7 @@
 
   <script type="module" src="assistant/assistant.js"></script>
   <script src="i18n.js"></script>
+  <script src="portrait.js" defer></script>
   <script src="home.js" defer></script>
 </body>
 
