@@ -15,7 +15,7 @@ export class ConciergeUI {
     this.overlay.className = 'concierge-overlay';
     this.overlay.innerHTML = `
       <div class="concierge-panel" data-state="idle" role="dialog" aria-modal="false" aria-label="AI portfolio guide" tabindex="-1">
-        <div class="concierge-orb"></div>
+        <div class="concierge-figure"></div>
         <div class="concierge-status" role="status" aria-live="polite"></div>
         <div class="concierge-caption" aria-live="polite"></div>
         <div class="concierge-controls">
@@ -30,6 +30,7 @@ export class ConciergeUI {
     document.body.appendChild(this.overlay);
 
     this.panel = this.overlay.querySelector('.concierge-panel');
+    this.figureEl = this.overlay.querySelector('.concierge-figure'); // figure.js draws the guide here
     this.statusEl = this.overlay.querySelector('.concierge-status');
     this.captionEl = this.overlay.querySelector('.concierge-caption');
     this.micBtn = this.overlay.querySelector('.mic');

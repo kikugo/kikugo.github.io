@@ -56,8 +56,10 @@ export const cleanCaption = (text) => text.replace(LABEL_LINE, '').replace(TOOL_
 
 /** Adds and removes the highlight classes on the page. */
 export class Highlighter {
-  constructor({ smooth = true } = {}) {
+  // onProject(id) runs when a named project actually lights up.
+  constructor({ smooth = true, onProject } = {}) {
     this.smooth = smooth;
+    this.onProject = onProject;
     this.marks = new Map(); // element -> class
     this.spoken = new Set(); // dom ids lit from the transcript this turn
     this.timers = new Set();
@@ -75,7 +77,9 @@ export class Highlighter {
     const t = setTimeout(() => {
       this.timers.delete(t);
       const el = document.getElementById(domId);
-      if (el) this._show(el, 'concierge-highlight');
+      if (!el) return;
+      this._show(el, 'concierge-highlight');
+      this.onProject?.(id);
     }, Math.min(delay, 8) * 1000);
     this.timers.add(t);
   }
