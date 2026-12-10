@@ -50,7 +50,9 @@ export function projectMatcher(projects) {
 // Only a short note that starts a sentence and ends with a full stop is removed,
 // so real speech is never swallowed.
 const TOOL_TALK = /(^|[.!?]\s+)(?:intent|action|tool(?:[ _]call)?|function(?:[ _]call)?)\s*:[^.!?\n]{0,60}[.!?]\s*/gi;
-export const cleanCaption = (text) => text.replace(TOOL_TALK, '$1').trimStart();
+// It also sometimes opens with a bare "text" label on its own line.
+const LABEL_LINE = /^\s*text\s*\n/i;
+export const cleanCaption = (text) => text.replace(LABEL_LINE, '').replace(TOOL_TALK, '$1').trimStart();
 
 /** Adds and removes the highlight classes on the page. */
 export class Highlighter {
