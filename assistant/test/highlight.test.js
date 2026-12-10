@@ -51,3 +51,10 @@ test('strips spoken tool notes from captions', () => {
   assert.equal(cleanCaption(long), long);
   assert.equal(cleanCaption('his intent was clear: ship it.'), 'his intent was clear: ship it.');
 });
+
+test('drops a bare "text" label line at the start of a caption', () => {
+  assert.equal(cleanCaption('text\na few, actually. droit du travail copilot'), 'a few, actually. droit du travail copilot');
+  assert.equal(cleanCaption('Text\n  he studied at epita.'), 'he studied at epita.');
+  assert.equal(cleanCaption('text him at his email'), 'text him at his email');
+  assert.equal(cleanCaption('he wrote the text\nfor it'), 'he wrote the text\nfor it');
+});
