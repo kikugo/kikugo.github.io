@@ -9,14 +9,6 @@ function supported() {
   );
 }
 
-function highlight(domId) {
-  const el = document.getElementById(domId);
-  if (!el) return;
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  el.classList.add('concierge-highlight');
-  setTimeout(() => el.classList.remove('concierge-highlight'), 3000);
-}
-
 function init() {
   const askBar = document.querySelector('[data-ask]');
   if (!supported()) {
@@ -29,13 +21,15 @@ function init() {
   let ui = null;
   let mods = null;
   let returnFocus = null;
+  let highlighter = null;
 
   async function load() {
     if (!mods) {
-      const [{ ConciergeUI }, { LiveSession }, { PROFILE }, { MAX_SESSION_MS }] = await Promise.all([
+      const [{ ConciergeUI }, { LiveSession }, { PROFILE }, { MAX_SESSION_MS }, hl] = await Promise.all([
         import('./ui.js'), import('./session.js'), import('./knowledge.js'), import('./config.js'),
+        import('./highlight.js'),
       ]);
-      mods = { LiveSession, PROFILE, MAX_SESSION_MS };
+      mods = { LiveSession, PROFILE, MAX_SESSION_MS, hl };
       ui = new ConciergeUI({
         onMic: () => startMic(),
         onText: (t) => session?.sendText(t),
@@ -59,11 +53,26 @@ function init() {
     // Wide screens dock the guide in the right margin (assistant.css).
     document.body.classList.add('concierge-docked');
     ui.setState('connecting');
+    const marks = new m.hl.Highlighter({
+      smooth: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
+    const named = m.hl.projectMatcher(m.PROFILE.projects);
+    highlighter = marks;
     session = new m.LiveSession({
-      onState: (s) => ui.setState(s),
-      onCaption: (who, text) => ui.setCaption(who, text),
+      onState: (s) => {
+        ui.setState(s);
+        if (s === 'listening' || s === 'idle') marks.quiet();
+        else marks.hold();
+      },
+      onCaption: (who, text) => ui.setCaption(who, who === 'ai' ? m.hl.cleanCaption(text) : text),
+      // Light up each project as the guide says its name.
+      onSpeech: (text, lead) => named(text).forEach((id) => marks.project(id, lead)),
+      onTurnComplete: () => {
+        named.reset();
+        marks.turnOver();
+      },
       onToolAction: (a) => {
-        if (a.action === 'scroll') highlight(a.domId);
+        if (a.action === 'scroll') marks.section(a.domId);
         if (a.action === 'downloadCV') window.open(m.PROFILE.cvUrl, '_blank');
       },
       onError: (msg) => ui.setCaption('ai', 'sorry, something went wrong: ' + msg),
@@ -92,6 +101,8 @@ function init() {
     clearTimeout(sessionTimer);
     session?.close();
     session = null;
+    highlighter?.clear();
+    highlighter = null;
     document.body.classList.remove('concierge-docked');
     if (!ui) return;
     ui.setMicMode(false);

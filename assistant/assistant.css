@@ -53,6 +53,11 @@
   outline-offset: 4px; border-radius: 0.75rem;
   transition: outline-color 0.4s ease;
 }
+/* Sections taller than the screen: mark the heading, not the whole block. */
+.concierge-highlight-heading {
+  text-decoration: underline 3px var(--concierge-accent);
+  text-underline-offset: 0.35em;
+}
 /* Hero trigger: a typographic text link, not a button, so it flows with the minimal hero. */
 .concierge-link {
   margin-top: 0.85rem;

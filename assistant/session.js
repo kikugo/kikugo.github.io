@@ -96,6 +96,10 @@ export class LiveSession {
     if (sc?.outputTranscription?.text) {
       this._aiText += sc.outputTranscription.text;
       this.cb.onCaption?.('ai', this._aiText);
+      // These words play once the audio already queued ahead of them has played.
+      const ctx = this.player.ctx;
+      const lead = ctx ? Math.max(0, this.player.nextStartTime - ctx.currentTime) : 0;
+      this.cb.onSpeech?.(this._aiText, lead);
     }
     if (sc?.inputTranscription?.text) {
       this._userText += sc.inputTranscription.text;
@@ -104,6 +108,7 @@ export class LiveSession {
     if (sc?.turnComplete) {
       this._aiText = '';
       this._userText = '';
+      this.cb.onTurnComplete?.();
       this._settle();
     }
 
