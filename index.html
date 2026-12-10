@@ -155,7 +155,7 @@
       max-width: 26rem;
       height: 2.75rem;
       margin-top: 1.25rem;
-      padding: 0 0.25rem 0 0.875rem;
+      padding: 0 0.25rem 0 1.125rem;
       border: 1px solid #2a2a2a;
       border-radius: 9999px;
       background: var(--surface);
@@ -173,12 +173,6 @@
     .ask-bar:has(input:focus-visible) {
       outline: 2px solid var(--text);
       outline-offset: 2px;
-    }
-
-    .ask-live {
-      flex-shrink: 0;
-      font-size: 0.6875rem;
-      color: #4ade80;
     }
 
     .ask-bar input {
@@ -1208,7 +1202,6 @@
         </div>
         <!-- Prompt bar for the AI guide: type and press Enter, or press the mic. assistant/assistant.js wires it. -->
         <form class="ask-bar" data-ask autocomplete="off" onsubmit="event.preventDefault()">
-          <span class="ask-live" aria-hidden="true" data-i18n>live</span>
           <input type="text" name="q" maxlength="600" enterkeyhint="send" placeholder="Ask my AI about my work" aria-label="Ask my AI about my work" data-i18n-ph data-i18n-label>
           <button type="button" class="ask-mic" data-ask-mic aria-label="Talk to my AI" title="Talk to my AI">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
