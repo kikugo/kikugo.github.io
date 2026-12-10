@@ -208,6 +208,8 @@
 
     draw();
     onLangChange(() => set(current));
+    // The AI guide resets the filter when it needs to show a hidden project.
+    document.addEventListener('stackfilter:reset', () => { if (current) set(null); });
   })();
 
   // ---------------------------------------------------------------------------
