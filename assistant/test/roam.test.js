@@ -104,15 +104,15 @@ test('travelPlan slides short trips and jumps longer ones', () => {
   assert.deepEqual(travelPlan(at(300), at(389)), { kind: 'slide', duration: 380, height: 0, flip: false });
   assert.equal(travelPlan(at(300), at(211)).kind, 'slide');
   const j = travelPlan(at(300), at(500));
-  assert.deepEqual(j, { kind: 'jump', duration: 770, height: 140, flip: false });
+  assert.deepEqual(j, { kind: 'jump', duration: 650, height: 140, flip: false });
   // Up or down is the same jump.
   assert.deepEqual(travelPlan(at(500), at(300)), j);
-  // Just past a slide: the shortest jump, clamped up to 700 ms.
-  assert.equal(travelPlan(at(300), at(390)).duration, 704);
+  // Just past a slide: the shortest jump, clamped up to 600 ms.
+  assert.equal(travelPlan(at(300), at(390)).duration, 600);
   assert.equal(travelPlan(at(0), at(90)).kind, 'jump');
-  // Long jumps are higher, slower and flip; the time is capped at 1400 ms.
-  assert.deepEqual(travelPlan(at(1400), at(300)), { kind: 'jump', duration: 1310, height: 260, flip: true });
-  assert.equal(travelPlan(at(0), at(2000)).duration, 1400);
+  // Long jumps are higher, slower and flip; the time is capped at 1200 ms.
+  assert.deepEqual(travelPlan(at(1400), at(300)), { kind: 'jump', duration: 1100, height: 260, flip: true });
+  assert.equal(travelPlan(at(0), at(2000)).duration, 1200);
   assert.equal(travelPlan(at(0), at(320)).flip, false);
   assert.equal(travelPlan(at(0), at(321)).flip, true);
 });
@@ -123,7 +123,7 @@ test('travelPlan goes by the real distance, not just the height', () => {
   assert.equal(travelPlan({ x: 960, y: 300 }, { x: 1010, y: 350 }).kind, 'slide');
   const d = Math.hypot(240, 320);
   const p = travelPlan({ x: 960, y: 400 }, { x: 1200, y: 720 });
-  assert.ok(near(p.duration, 650 + d * 0.6) && near(p.height, 80 + d * 0.3));
+  assert.ok(near(p.duration, 550 + d * 0.5) && near(p.height, 80 + d * 0.3));
   assert.equal(p.flip, true); // 400px away
 });
 
@@ -133,18 +133,18 @@ test('changing sides is always a jump high enough to clear the column', () => {
   // Across the column at 1200px: 852px, a high flipping jump.
   const across = travelPlan(right(300), left(300));
   assert.equal(across.kind, 'jump');
-  assert.ok(near(across.duration, 650 + 852 * 0.6));
+  assert.ok(near(across.duration, 550 + 852 * 0.5));
   assert.equal(across.height, 260);
   assert.equal(across.flip, true);
   // Back again is the same jump.
   assert.deepEqual(travelPlan(left(300), right(300)), across);
-  // On the diagonal, by the real distance; capped at 1400 ms.
-  assert.ok(near(travelPlan(right(100), left(500)).duration, 650 + Math.hypot(852, 400) * 0.6));
-  assert.equal(travelPlan(right(0), left(2000)).duration, 1400);
+  // On the diagonal, by the real distance; capped at 1200 ms.
+  assert.ok(near(travelPlan(right(100), left(500)).duration, 550 + Math.hypot(852, 400) * 0.5));
+  assert.equal(travelPlan(right(0), left(2000)).duration, 1200);
   // Even a short trip across a (very narrow) column jumps, at least 140px high.
   assert.deepEqual(
     travelPlan({ x: 500, y: 300, side: 'right' }, { x: 520, y: 300, side: 'left' }),
-    { kind: 'jump', duration: 700, height: 140, flip: false },
+    { kind: 'jump', duration: 600, height: 140, flip: false },
   );
   // Reduced motion still fades.
   assert.equal(travelPlan(right(300), left(300), { reducedMotion: true }).kind, 'fade');

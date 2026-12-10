@@ -62,6 +62,9 @@ export function standPoint(anchor, kind, main, viewport, fig = FIG, side = sideF
  * How to get from one stand point to the next: { kind, duration, height, flip }.
  * Points may carry a side; changing sides is a jump across the main column.
  */
+// Jump timing: a base plus a little per pixel travelled, kept between min and max (ms).
+export const JUMP = { base: 550, perPx: 0.5, min: 600, max: 1200 };
+
 export function travelPlan(from, to, { reducedMotion = false } = {}) {
   if (reducedMotion) return { kind: 'fade', duration: 240, height: 0, flip: false };
   const d = Math.hypot(to.x - from.x, to.y - from.y);
@@ -69,7 +72,7 @@ export function travelPlan(from, to, { reducedMotion = false } = {}) {
   if (d < 90 && !across) return { kind: 'slide', duration: 380, height: 0, flip: false };
   return {
     kind: 'jump',
-    duration: clamp(650 + d * 0.6, 700, 1400),
+    duration: clamp(JUMP.base + d * JUMP.perPx, JUMP.min, JUMP.max),
     // High enough to clear the column when crossing it, but not so high it
     // leaves the top of the window (y counts down from there).
     height: Math.max(across ? 140 : 80, Math.min(80 + d * 0.3, 260, Math.min(from.y, to.y) - 8)),
@@ -123,8 +126,6 @@ export function bubbleText(text, max = BUBBLE_CHARS) {
 
 const IDLE = new Set(['idle', 'closed']); // the guide's states that leave it free to fidget
 const SPRING = 170; // stiffness of the follow spring; damped so it never overshoots
-const SETTLE_MS = 140; // scrolling counts as done after this long without a scroll event
-const SETTLE_MAX_MS = 900; // and never waits longer than this
 const HEADINGS = /^H[1-6]$/;
 
 /**
@@ -164,7 +165,6 @@ export class Roamer {
     this.vy = 0; // follow speed, px/s
     this.travel = null; // the move under way
     this.pending = null; // a new anchor, waiting for the page to stop scrolling
-    this.lastScroll = -Infinity;
     this.guide = 'idle';
     this.fidgetAt = Infinity;
     this.skidding = false;
@@ -179,9 +179,7 @@ export class Roamer {
 
     this._place({ x: 0, y: -1000 }, 0, 1); // out of sight until it enters
     this._tick = this._tick.bind(this);
-    this._onScroll = () => { this.lastScroll = performance.now(); };
     this._onVisibility = () => this._run();
-    addEventListener('scroll', this._onScroll, { passive: true });
     document.addEventListener('visibilitychange', this._onVisibility);
     this._run();
   }
@@ -257,7 +255,6 @@ export class Roamer {
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
     this.raf = 0;
-    removeEventListener('scroll', this._onScroll);
     document.removeEventListener('visibilitychange', this._onVisibility);
     this._endTravel();
     this._skid(false);
@@ -407,10 +404,9 @@ export class Roamer {
     if (!this.pos || this.leaving) return;
 
     if (this.pending) {
-      // Stand still (not following the old anchor) until the scrolling stops.
-      const quiet = now - Math.max(this.lastScroll, this.pending.since);
-      if (quiet >= SETTLE_MS || now - this.pending.since >= SETTLE_MAX_MS) this._depart();
-      else this._place(this.pos, 0, 1);
+      // Leave straight away, even while the page is still scrolling to the
+      // anchor: the trip is live, so it lands wherever the anchor ends up.
+      this._depart();
       return;
     }
 
