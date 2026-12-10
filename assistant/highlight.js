@@ -56,10 +56,12 @@ export const cleanCaption = (text) => text.replace(LABEL_LINE, '').replace(TOOL_
 
 /** Adds and removes the highlight classes on the page. */
 export class Highlighter {
-  // onProject(id) runs when a named project actually lights up.
-  constructor({ smooth = true, onProject } = {}) {
+  // onProject(id) runs when a named project actually lights up, and
+  // onSection(el) when the scroll tool has marked a section or card.
+  constructor({ smooth = true, onProject, onSection } = {}) {
     this.smooth = smooth;
     this.onProject = onProject;
+    this.onSection = onSection;
     this.marks = new Map(); // element -> class
     this.spoken = new Set(); // dom ids lit from the transcript this turn
     this.timers = new Set();
@@ -97,6 +99,7 @@ export class Highlighter {
     } else {
       this._show(el, 'concierge-highlight');
     }
+    this.onSection?.(el);
   }
 
   // The guide's turn ended: the next turn can light the same projects again.
