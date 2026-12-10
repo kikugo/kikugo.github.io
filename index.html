@@ -125,12 +125,164 @@
       animation-delay: 0.7s;
     }
 
+    /* Text and prompt bar on the left, avatar on the right. On phones the bar
+       takes the full width under both. */
     .hero {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 1rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "text avatar" "ask avatar";
+      column-gap: 1rem;
+      align-items: start;
       margin-bottom: 2rem;
+    }
+
+    .hero-text {
+      grid-area: text;
+    }
+
+    .avatar-wrap {
+      grid-area: avatar;
+    }
+
+    .ask-bar {
+      grid-area: ask;
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      max-width: 26rem;
+      height: 2.75rem;
+      margin-top: 1.25rem;
+      padding: 0 0.25rem 0 1.125rem;
+      border: 1px solid #2a2a2a;
+      border-radius: 9999px;
+      background: var(--surface);
+      transition: border-color 0.15s;
+    }
+
+    .ask-bar:hover {
+      border-color: #3a3a3a;
+    }
+
+    .ask-bar:focus-within {
+      border-color: #525252;
+    }
+
+    .ask-bar:has(input:focus-visible) {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .ask-bar input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.875rem;
+    }
+
+    .ask-bar input::placeholder {
+      color: #7a7a7a;
+    }
+
+    .ask-mic {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border: 0;
+      border-radius: 50%;
+      background: #262626;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .ask-mic:hover {
+      background: #333;
+    }
+
+    .ask-mic:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .ask-mic svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    .ask-bar[hidden],
+    .project-card[hidden],
+    .more-title[hidden] {
+      display: none;
+    }
+
+    /* Stack filter for the projects section (home.js builds it). */
+    .stack-filter {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      margin: -0.25rem 0 1rem;
+    }
+
+    .stack-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      min-height: 1.75rem;
+      padding: 0 0.625rem;
+      border: 1px solid #333;
+      border-radius: 9999px;
+      background: transparent;
+      color: #d4d4d4;
+      font: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .stack-chip span {
+      color: #7a7a7a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stack-chip:hover {
+      border-color: #a3a3a3;
+      color: var(--text);
+    }
+
+    .stack-chip[aria-pressed="true"] {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--bg);
+    }
+
+    .stack-chip[aria-pressed="true"] span {
+      color: #525252;
+    }
+
+    .stack-chip:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .project-tag.is-hit {
+      background: #4ade80;
+      color: #052e16;
+    }
+
+    a.skill-tag {
+      text-decoration: none;
+      cursor: pointer;
     }
 
     /* Above the dust flying into the avatar. */
@@ -914,6 +1066,15 @@
         font-size: 2rem;
       }
 
+      .hero {
+        grid-template-areas: "text avatar" "ask ask";
+      }
+
+      .ask-bar {
+        max-width: none;
+        margin-top: 1.75rem;
+      }
+
       /* Clear the EN/FR switch that sits above the avatar's corner. */
       .avatar-wrap {
         margin-top: 1.25rem;
@@ -1038,10 +1199,15 @@
           <p>
             <span class="age" id="age">23</span> <span data-i18n>y/o AI Engineer in Paris building LLM and agentic systems</span>
           </p>
-          <button class="concierge-link" data-concierge type="button">
-            ask my ai about me <span class="concierge-arrow" aria-hidden="true">&rarr;</span>
-          </button>
         </div>
+        <!-- Prompt bar for the AI guide: type and press Enter, or press the mic. assistant/assistant.js wires it. -->
+        <form class="ask-bar" data-ask autocomplete="off" onsubmit="event.preventDefault()">
+          <input type="text" name="q" maxlength="600" enterkeyhint="send" placeholder="Ask my AI about my work" aria-label="Ask my AI about my work" data-i18n-ph data-i18n-label>
+          <button type="button" class="ask-mic" data-ask-mic aria-label="Talk to my AI" title="Talk to my AI">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>
+          </button>
+        </form>
+        <noscript><style>.ask-bar { display: none; }</style></noscript>
         <div class="avatar-wrap">
           <div class="avatar"><img id="avatar" alt="Karthik" width="272" height="272" fetchpriority="high"><script>
               document.getElementById('avatar').src = 'images/avatar-' + (1 + Math.floor(Math.random() * 7)) + '.jpg';
@@ -1191,7 +1357,7 @@
     <section id="projects">
       <h2>projects</h2>
       <div class="projects">
-        <div id="proj-droit-du-travail-copilot" class="project-card">
+        <div id="proj-droit-du-travail-copilot" class="project-card" data-stack="Agent Framework, Azure AI Search, Terraform, Container Apps, FastAPI, Docker, Hugging Face">
           <div class="project-shot"><img src="images/projects/droit-du-travail-copilot-800.webp" srcset="images/projects/droit-du-travail-copilot-480.webp 480w, images/projects/droit-du-travail-copilot-800.webp 800w, images/projects/droit-du-travail-copilot.webp 1600w" sizes="(max-width: 640px) calc(100vw - 2rem), 330px" width="800" height="538" loading="lazy" decoding="async" alt="Droit du Travail Copilot answering a labour-law question, with the cited articles shown as margin notes"></div>
           <div class="project-content">
             <div class="project-title"><h3><a href="https://ddt-api-57nmb.mangosand-3751fcc9.swedencentral.azurecontainerapps.io" target="_blank" rel="noopener noreferrer">Droit du Travail Copilot</a></h3><span class="live">live</span></div>
@@ -1202,7 +1368,7 @@
           <div class="project-links"><a href="https://ddt-api-57nmb.mangosand-3751fcc9.swedencentral.azurecontainerapps.io" target="_blank" rel="noopener noreferrer">Live demo</a>
             <a href="https://github.com/kikugo/droit-du-travail-copilot" target="_blank" rel="noopener noreferrer">Code</a></div>
         </div>
-        <div id="proj-reel-history" class="project-card">
+        <div id="proj-reel-history" class="project-card" data-stack="GRU4Rec, SBERT, Kubernetes, AWQ, vLLM, FastAPI, Docker, Hugging Face, pandas">
           <div class="project-shot"><img src="images/projects/reel-history-800.webp" srcset="images/projects/reel-history-480.webp 480w, images/projects/reel-history-800.webp 800w, images/projects/reel-history.webp 1600w" sizes="(max-width: 640px) calc(100vw - 2rem), 330px" width="800" height="500" loading="lazy" decoding="async" alt="Reel History home page: a trending film marquee and a drop zone for a Letterboxd export"></div>
           <div class="project-content">
             <div class="project-title"><h3><a href="https://huggingface.co/spaces/karthikcr/reel-history" target="_blank" rel="noopener noreferrer">Reel History</a></h3><span class="live">live</span></div>
@@ -1215,7 +1381,7 @@
             <a href="https://github.com/kikugo/reel-history-k8s" target="_blank" rel="noopener noreferrer">Code</a>
             <a href="https://huggingface.co/karthikcr" target="_blank" rel="noopener noreferrer">Models</a></div>
         </div>
-        <div id="proj-unified-rag" class="project-card">
+        <div id="proj-unified-rag" class="project-card" data-stack="Gemini, ChromaDB, Streamlit, pandas">
           <div class="project-shot"><img src="images/projects/unified-rag-800.webp" srcset="images/projects/unified-rag-480.webp 480w, images/projects/unified-rag-800.webp 800w, images/projects/unified-rag.webp 1600w" sizes="(max-width: 640px) calc(100vw - 2rem), 330px" width="800" height="500" loading="lazy" decoding="async" alt="Unified RAG answering a question with numbered citations back to its source documents"></div>
           <div class="project-content">
             <div class="project-title"><h3><a href="https://unified-rag.streamlit.app" target="_blank" rel="noopener noreferrer">Unified RAG</a></h3><span class="live">live</span></div>
@@ -1226,7 +1392,7 @@
           <div class="project-links"><a href="https://unified-rag.streamlit.app" target="_blank" rel="noopener noreferrer">Live demo</a>
             <a href="https://github.com/kikugo/unified-rag" target="_blank" rel="noopener noreferrer">Code</a></div>
         </div>
-        <div id="proj-agentops-harness" class="project-card">
+        <div id="proj-agentops-harness" class="project-card" data-stack="garak, PyRIT, Presidio, Langfuse, FastAPI, Docker, PostgreSQL, Redis">
           <div class="project-shot"><img src="images/projects/agentops-harness-800.webp" srcset="images/projects/agentops-harness-480.webp 480w, images/projects/agentops-harness-800.webp 800w, images/projects/agentops-harness.webp 1600w" sizes="(max-width: 640px) calc(100vw - 2rem), 330px" width="800" height="500" loading="lazy" decoding="async" alt="Chart of attacks blocked per OWASP LLM category with and without guardrails, and false refusals falling from 4.7% to 2.4%"></div>
           <div class="project-content">
             <div class="project-title"><h3><a href="https://github.com/kikugo/agentops-harness" target="_blank" rel="noopener noreferrer">AgentOps Harness</a></h3></div>
@@ -1236,7 +1402,7 @@
           <div class="project-tags"><span class="project-tag">garak</span><span class="project-tag">PyRIT</span><span class="project-tag">Presidio</span><span class="project-tag">Langfuse</span></div>
           <div class="project-links"><a href="https://github.com/kikugo/agentops-harness" target="_blank" rel="noopener noreferrer">Code</a></div>
         </div>
-        <div id="proj-paris-bike-forecasting" class="project-card">
+        <div id="proj-paris-bike-forecasting" class="project-card" data-stack="Airflow, LightGBM, MLflow, Grafana, FastAPI, Docker, PostgreSQL, pandas">
           <div class="project-shot"><img src="images/projects/paris-bike-forecasting-800.webp" srcset="images/projects/paris-bike-forecasting-480.webp 480w, images/projects/paris-bike-forecasting-800.webp 800w, images/projects/paris-bike-forecasting.webp 1600w" sizes="(max-width: 640px) calc(100vw - 2rem), 330px" width="800" height="500" loading="lazy" decoding="async" alt="Chart of a 7-day hourly LightGBM forecast with its 80% interval against observed counts for one Paris counter"></div>
           <div class="project-content">
             <div class="project-title"><h3><a href="https://github.com/kikugo/paris-bike-forecast" target="_blank" rel="noopener noreferrer">Paris Bike Forecasting</a></h3></div>
@@ -1246,7 +1412,7 @@
           <div class="project-tags"><span class="project-tag">Airflow</span><span class="project-tag">LightGBM</span><span class="project-tag">MLflow</span><span class="project-tag">Grafana</span></div>
           <div class="project-links"><a href="https://github.com/kikugo/paris-bike-forecast" target="_blank" rel="noopener noreferrer">Code</a></div>
         </div>
-        <div id="proj-medquery" class="project-card">
+        <div id="proj-medquery" class="project-card" data-stack="FAISS, BM25, MCP">
           <div class="project-shot"><img src="images/projects/medquery-800.webp" srcset="images/projects/medquery-480.webp 480w, images/projects/medquery-800.webp 800w, images/projects/medquery.webp 1600w" sizes="(max-width: 640px) calc(100vw - 2rem), 330px" width="800" height="500" loading="lazy" decoding="async" alt="Diagram of MedQuery: BM25 and FAISS retrieval merged with RRF, feeding four agents, plus an MCP server"></div>
           <div class="project-content">
             <div class="project-title"><h3><a href="https://github.com/kikugo/MedQuery" target="_blank" rel="noopener noreferrer">MedQuery</a></h3></div>
@@ -1259,7 +1425,7 @@
 
       <h3 class="more-title">more projects</h3>
       <div class="projects more">
-        <div id="proj-cli-tower-defense" class="project-card">
+        <div id="proj-cli-tower-defense" class="project-card" data-stack="Go, OpenAI, Gemini">
           <div class="project-content">
             <div class="project-title"><h3><a href="https://github.com/kikugo/cli-tower-defense" target="_blank" rel="noopener noreferrer">CLI Tower Defense</a></h3></div>
             <p>Terminal game where two LLMs go head to head, one placing towers, one spawning enemies.</p>
@@ -1268,7 +1434,7 @@
           <div class="project-links"><a href="https://raw.githubusercontent.com/kikugo/cli-tower-defense/main/docs/demo.gif" target="_blank" rel="noopener noreferrer">Watch a match</a>
             <a href="https://github.com/kikugo/cli-tower-defense" target="_blank" rel="noopener noreferrer">Code</a></div>
         </div>
-        <div id="proj-videosense" class="project-card">
+        <div id="proj-videosense" class="project-card" data-stack="Gemini, Qdrant, ffmpeg, Docker">
           <div class="project-content">
             <div class="project-title"><h3><a href="https://videosense.streamlit.app/" target="_blank" rel="noopener noreferrer">VideoSense</a></h3></div>
             <p>Search inside a video with plain language and jump to the matching moment.</p>
@@ -1277,7 +1443,7 @@
           <div class="project-links"><a href="https://videosense.streamlit.app/" target="_blank" rel="noopener noreferrer">Live demo</a>
             <a href="https://github.com/kikugo/VideoSense" target="_blank" rel="noopener noreferrer">Code</a></div>
         </div>
-        <div id="proj-nutrilive" class="project-card">
+        <div id="proj-nutrilive" class="project-card" data-stack="FastAPI, WebSocket, React, TypeScript, Gemini">
           <div class="project-content">
             <div class="project-title"><h3><a href="https://github.com/kikugo/NutriLive" target="_blank" rel="noopener noreferrer">NutriLive</a></h3></div>
             <p>Realtime nutrition tracking. A FastAPI and WebSocket backend streams to a React frontend.</p>
@@ -1285,7 +1451,7 @@
           <div class="project-tags"><span class="project-tag">FastAPI</span><span class="project-tag">WebSocket</span><span class="project-tag">React</span><span class="project-tag">Gemini</span></div>
           <div class="project-links"><a href="https://github.com/kikugo/NutriLive" target="_blank" rel="noopener noreferrer">Code</a></div>
         </div>
-        <div id="proj-menu-vision" class="project-card">
+        <div id="proj-menu-vision" class="project-card" data-stack="Gemini, Streamlit">
           <div class="project-content">
             <div class="project-title"><h3><a href="https://menu-vision-ai.streamlit.app/" target="_blank" rel="noopener noreferrer">Menu Vision</a></h3></div>
             <p>Turns a menu photo into a browsable, photo-rich version with a dietary chatbot on top.</p>
