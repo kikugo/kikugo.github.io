@@ -19,7 +19,11 @@ export class LiveSession {
     this.cb = callbacks;
     this.session = null;
     this.player = new AudioPlayer();
-    this.player.onStateChange = (s) => this._setState(s);
+    // When the audio runs out, fall back to the resting state rather than
+    // reporting 'idle' while the mic is still on.
+    this.player.onStateChange = (s) => (s === 'idle' ? this._settle() : this._setState(s));
+    this.micOn = false;
+    this._waitTimer = 0;
     this.micCtx = null;
     this.micStream = null;
     this.workletNode = null;
@@ -29,6 +33,21 @@ export class LiveSession {
   }
 
   _setState(state) { this.cb.onState?.(state); }
+
+  // Waiting on the model: after a typed question or a tool call. If nothing
+  // comes back, settle anyway after 10 s so the status never sticks.
+  _wait() {
+    if (!this.player.sources.size) this._setState('thinking'); // still talking: stay 'speaking'
+    clearTimeout(this._waitTimer);
+    this._waitTimer = setTimeout(() => this._settle(), 10000);
+  }
+
+  // Resting state once nothing is playing: listening with the mic on, otherwise idle.
+  _settle() {
+    clearTimeout(this._waitTimer);
+    if (this.closed || this.player.sources.size) return;
+    this._setState(this.micOn ? 'listening' : 'idle');
+  }
 
   // The worker bakes the system prompt and tools into the token and ignores
   // anything the client sends, so the request carries no body. The Live API
@@ -56,7 +75,7 @@ export class LiveSession {
         outputAudioTranscription: {},
       },
       callbacks: {
-        onopen: () => this._setState('listening'),
+        onopen: () => this._settle(),
         onmessage: (msg) => this._onMessage(msg),
         onerror: (e) => this.cb.onError?.(e.message || String(e)),
         onclose: () => { if (!this.closed) this._setState('idle'); },
@@ -82,10 +101,14 @@ export class LiveSession {
       this._userText += sc.inputTranscription.text;
       this.cb.onCaption?.('user', this._userText);
     }
-    if (sc?.turnComplete) { this._aiText = ''; this._userText = ''; }
+    if (sc?.turnComplete) {
+      this._aiText = '';
+      this._userText = '';
+      this._settle();
+    }
 
     if (msg.toolCall?.functionCalls?.length) {
-      this._setState('thinking');
+      this._wait();
       const responses = [];
       for (const call of msg.toolCall.functionCalls) {
         const result = dispatchTool(call.name, call.args || {});
@@ -116,13 +139,14 @@ export class LiveSession {
     };
     source.connect(this.workletNode);
     // Worklet has no audible output; do not connect to destination.
-    this._setState('listening');
+    this.micOn = true;
+    this._settle();
   }
 
   /** Text-mode input (no mic). */
   sendText(text) {
     if (!this.session) return;
-    this._setState('thinking');
+    this._wait();
     this.session.sendClientContent({
       turns: [{ role: 'user', parts: [{ text }] }],
       turnComplete: true,
@@ -132,6 +156,7 @@ export class LiveSession {
   close() {
     if (this.closed) return;
     this.closed = true;
+    clearTimeout(this._waitTimer);
     try { this.workletNode?.port?.close(); } catch {}
     try { this.micStream?.getTracks().forEach((t) => t.stop()); } catch {}
     try { this.micCtx?.close(); } catch {}
