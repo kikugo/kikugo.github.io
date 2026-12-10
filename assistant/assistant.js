@@ -117,7 +117,11 @@ function init() {
       // Not left thinking after a failed connection.
       if (roamer) roamer.setGuideState('idle', 'idle');
       else view?.setState('idle');
-      caption('ai', 'could not connect right now. try again later.');
+      // 429: the token worker's daily limit (per visitor and in total) is used up.
+      const limited = /\b429\b/.test(String(err?.message));
+      caption('ai', limited
+        ? "i've had all my conversations for today. try again tomorrow, or write to karthik with the form at the bottom of the page."
+        : 'could not connect right now. try again later.');
     }
   }
 
