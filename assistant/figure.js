@@ -168,6 +168,23 @@ export function blendPose(a, b, k) {
   };
 }
 
+/**
+ * Seconds into a one-shot (a project played once, like jump.json) when it is
+ * stretched to last `durationMs` and `elapsedMs` have passed. Holds at both ends.
+ */
+export function oneShotTime(project, elapsedMs, durationMs) {
+  if (!(durationMs > 0)) return project.period;
+  const k = Number.isFinite(elapsedMs) ? Math.min(1, Math.max(0, elapsedMs / durationMs)) : 0;
+  return k * project.period;
+}
+
+/** The one-shot's pose at that point. It ends on its last key rather than wrapping. */
+export function oneShotPose(project, elapsedMs, durationMs) {
+  const t = oneShotTime(project, elapsedMs, durationMs);
+  const { keys } = project;
+  return t >= project.period ? copyPose(keys[keys.length - 1]) : poseAt(project, t);
+}
+
 /** Where each segment starts and ends for a pose: [{ x1, y1, x2, y2 }]. */
 export function jointsOf(project, pose) {
   const out = new Array(project.segments.length);
@@ -189,8 +206,11 @@ export function jointsOf(project, pose) {
 // ---- Drawing ----
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-export const LOOPS = ['idle', 'listening', 'thinking', 'talking', 'pointing'];
-const STATES = new Set(['idle', 'listening', 'thinking', 'talking']);
+export const LOOPS = ['idle', 'listening', 'thinking', 'talking', 'pointing', 'skid'];
+// Played once and then back to the loop, instead of repeating.
+export const ONE_SHOTS = ['jump'];
+export const FIGURES = [...LOOPS, ...ONE_SHOTS];
+const STATES = new Set(['idle', 'listening', 'thinking', 'talking', 'skid']);
 const BLEND_MS = 250; // switching loops eases over this long instead of snapping
 const ATTACK = 0.03; // seconds for the mouth to open with the voice
 const RELEASE = 0.12; // and to close again
@@ -209,10 +229,13 @@ export class FigureView {
     this.state = 'idle';
     this.pointing = false;
     this.pointTimer = 0;
-    this.loop = null; // name of the loop on screen
+    this.pendingPoint = 0; // a point asked for during a one-shot, played after it
+    this.once = null; // the one-shot playing: { name, start, duration, timer, resolve }
+    this.playing = null; // what is on screen: a loop's name, or the one-shot
     this.loopStart = 0;
     this.from = null; // pose being eased away from after a loop change
     this.blendStart = 0;
+    this.blendMs = BLEND_MS;
     this.drawn = null; // last pose drawn
     this.target = 0; // loudness from setLevel
     this.level = 0; // smoothed loudness the mouth follows
@@ -225,9 +248,9 @@ export class FigureView {
     this._onVisibility = () => this._run();
   }
 
-  /** Fetches and reads the five loops from `${baseUrl}{name}.json`, then starts drawing. */
+  /** Fetches and reads the loops and one-shots from `${baseUrl}{name}.json`, then starts drawing. */
   async load(baseUrl) {
-    const projects = await Promise.all(LOOPS.map(async (name) => {
+    const projects = await Promise.all(FIGURES.map(async (name) => {
       const res = await fetch(`${baseUrl}${name}.json`);
       if (!res.ok) throw new Error(`figure: ${name}.json failed to load (${res.status})`);
       return parseProject(await res.json());
@@ -240,7 +263,7 @@ export class FigureView {
       if (!same) throw new Error('figure: the loops do not share one skeleton');
     }
     if (this.destroyed || this.loops) return;
-    this.loops = Object.fromEntries(LOOPS.map((name, i) => [name, projects[i]]));
+    this.loops = Object.fromEntries(FIGURES.map((name, i) => [name, projects[i]]));
     this._build(this.loops.idle);
 
     if (this.reducedMotion) {
@@ -260,14 +283,36 @@ export class FigureView {
     this._run();
   }
 
-  /** 'idle' | 'listening' | 'thinking' | 'talking'. */
+  /** 'idle' | 'listening' | 'thinking' | 'talking' | 'skid'. During a one-shot it is kept for after. */
   setState(name) {
     if (STATES.has(name)) this.state = name;
   }
 
-  /** Points for `ms`, then goes back to the current state. */
+  /**
+   * Plays a one-shot such as 'jump' once, stretched to `durationMs`, easing in
+   * from the pose on screen and back out to the current state's loop. Resolves
+   * when it ends. A newer one-shot cuts off one still playing.
+   */
+  playOnce(name, durationMs) {
+    if (this.reducedMotion || this.destroyed || !FIGURES.includes(name) || !(durationMs > 0)) {
+      return Promise.resolve();
+    }
+    this._endOnce();
+    return new Promise((resolve) => {
+      const once = { name, start: performance.now(), duration: durationMs, resolve };
+      // A timer ends it, so it also ends while drawing is paused.
+      once.timer = setTimeout(() => this._endOnce(once), durationMs);
+      this.once = once;
+    });
+  }
+
+  /** Points for `ms`, then goes back to the current state. Waits for a one-shot to end. */
   point(ms = 1600) {
     if (this.reducedMotion) return;
+    if (this.once) {
+      this.pendingPoint = ms;
+      return;
+    }
     this.pointing = true;
     clearTimeout(this.pointTimer);
     this.pointTimer = setTimeout(() => { this.pointing = false; }, ms);
@@ -280,6 +325,8 @@ export class FigureView {
 
   destroy() {
     this.destroyed = true;
+    this.pendingPoint = 0;
+    this._endOnce(); // nobody is left waiting on it
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     clearTimeout(this.pointTimer);
@@ -311,6 +358,18 @@ export class FigureView {
     this.container.appendChild(svg);
   }
 
+  _endOnce(once = this.once) {
+    if (!once || once !== this.once) return;
+    clearTimeout(once.timer);
+    this.once = null;
+    once.resolve();
+    if (this.pendingPoint) {
+      const ms = this.pendingPoint;
+      this.pendingPoint = 0;
+      this.point(ms);
+    }
+  }
+
   _run() {
     const go = this.loops && !this.reducedMotion && !this.destroyed && this.visible && !document.hidden;
     if (go && !this.raf) {
@@ -329,18 +388,24 @@ export class FigureView {
     const target = this.state === 'talking' ? this.target : 0;
     this.level += (target - this.level) * (1 - Math.exp(-dt / (target > this.level ? ATTACK : RELEASE)));
 
-    const name = this.pointing ? 'pointing' : this.state;
-    if (name !== this.loop) {
-      // Ease from whatever is on screen into the new loop's first frames.
+    const { once } = this;
+    const playing = once ?? (this.pointing ? 'pointing' : this.state);
+    if (playing !== this.playing) {
+      // Ease from whatever is on screen into the new loop's first frames. A
+      // one-shot eases in faster, so its first move still lands on time.
       this.from = this.drawn;
       this.blendStart = now;
-      this.loop = name;
+      this.blendMs = once ? Math.min(BLEND_MS, once.duration * 0.2) : BLEND_MS;
+      this.playing = playing;
       this.loopStart = now;
     }
-    const project = this.loops[name];
-    let pose = poseAt(project, (now - this.loopStart) / 1000);
+    const project = this.loops[once ? once.name : playing];
+    // A one-shot keeps its own clock, so whoever started it can move in step.
+    let pose = once
+      ? oneShotPose(project, now - once.start, once.duration)
+      : poseAt(project, (now - this.loopStart) / 1000);
     if (this.from) {
-      const k = (now - this.blendStart) / BLEND_MS;
+      const k = (now - this.blendStart) / this.blendMs;
       if (k >= 1) this.from = null;
       else pose = blendPose(this.from, pose, k * k * (3 - 2 * k));
     }

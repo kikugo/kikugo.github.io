@@ -94,3 +94,78 @@
   main, .dock { transition: none; }
   .concierge-overlay[data-open="true"] .concierge-panel { animation: none; }
 }
+
+/* Roam mode, from 1200px (assistant.js picks it as a session starts): the figure
+   leaves the panel to walk the right margin (roam.js), and the panel shrinks to
+   a control pill in the bottom right corner. main stays where it is. */
+body.concierge-roam .concierge-overlay {
+  top: auto; bottom: 1rem; right: 1rem;
+  /* The dock is about 555px wide and centred: stay right of it, with a gap even
+     where a scrollbar takes some of the width. */
+  width: min(380px, calc(50vw - 310px));
+}
+body.concierge-roam .concierge-panel {
+  position: relative; height: auto; max-height: none; overflow: visible;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "status controls" "text text";
+  align-items: center; gap: 0.375rem 0.625rem;
+  /* Under 110px tall with its 1rem offset, the room roam.js keeps for it. */
+  padding: 0.5rem 0.75rem; border-radius: 1.25rem;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+}
+body.concierge-roam .concierge-figure { display: none; }
+body.concierge-roam .concierge-status {
+  grid-area: status; text-align: left; font-size: 0.75rem; padding-left: 0.25rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* The speech bubble shows the words; the caption stays for screen readers. */
+body.concierge-roam .concierge-caption {
+  position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+body.concierge-roam .concierge-controls { grid-area: controls; gap: 0.375rem; }
+body.concierge-roam .concierge-controls button { padding: 0.3rem 0.75rem; font-size: 0.8125rem; }
+body.concierge-roam .concierge-textbar { grid-area: text; }
+body.concierge-roam .concierge-textbar input { min-width: 0; padding: 0.4rem 0.8rem; font-size: 0.875rem; }
+body.concierge-roam .concierge-textbar button { padding: 0.4rem 0.8rem; font-size: 0.875rem; }
+body.concierge-roam .concierge-panel button:focus-visible,
+body.concierge-roam .concierge-textbar input:focus-visible {
+  outline: 2px solid var(--concierge-accent); outline-offset: 2px;
+}
+
+/* The roaming figure and its speech bubble: decorative, and never in the way of
+   a click. Not scoped to roam mode, so it can finish hopping out after a session. */
+.concierge-roamer {
+  position: fixed; inset: 0; z-index: 45; /* over the page, under the dock and controls */
+  pointer-events: none; overflow: hidden;
+}
+.concierge-roamer-figure {
+  position: absolute; left: 0; top: 0; width: 132px; height: 140px;
+  color: #fafafa; pointer-events: none;
+  transform-origin: 66px 80px; /* the hips, so a flip turns about the body */
+  will-change: transform;
+}
+.concierge-roamer-figure svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.concierge-bubble {
+  position: absolute; left: 0; top: 0; width: max-content; max-width: 240px;
+  padding: 0.5rem 0.75rem; border-radius: 12px;
+  background: #fafafa; color: #0a0a0a; box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+  font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere;
+  pointer-events: none; opacity: 0; transition: opacity 0.2s ease;
+}
+.concierge-bubble.is-on { opacity: 1; }
+/* Gone while the figure jumps across the main column to the other margin. */
+.concierge-bubble.is-flying { opacity: 0; }
+/* Seven lines at most (about the 220 characters roam.js keeps), no scrollbar:
+   anything longer drops off the top, so the latest words always show. */
+.concierge-bubble-text {
+  display: flex; flex-direction: column; justify-content: flex-end;
+  max-height: calc(7 * 1.35em); overflow: hidden;
+}
+.concierge-bubble.is-user { color: #5c5c5c; font-style: italic; }
+/* The tail points down at the figure's head (roam.js sets --tail). */
+.concierge-bubble::after {
+  content: ''; position: absolute; top: calc(100% - 1px); left: var(--tail, 50%);
+  width: 14px; height: 9px; margin-left: -7px;
+  background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%);
+}

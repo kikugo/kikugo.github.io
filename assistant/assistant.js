@@ -29,15 +29,18 @@ function init() {
   let returnFocus = null;
   let highlighter = null;
   let view = null; // the stick figure, made once and kept across sessions
+  let viewMode = null; // the mode the figure was made for: 'panel' or 'roam'
+  let roamer = null; // moves the figure around the page in roam mode
+  let leavingRoamer = null; // the last session's roamer, still hopping out
   let levelFrame = 0;
 
   async function load() {
     if (!mods) {
-      const [{ ConciergeUI }, { LiveSession }, { PROFILE }, { MAX_SESSION_MS }, hl, { FigureView }] = await Promise.all([
+      const [{ ConciergeUI }, { LiveSession }, { PROFILE }, { MAX_SESSION_MS }, hl, { FigureView }, { Roamer }] = await Promise.all([
         import('./ui.js'), import('./session.js'), import('./knowledge.js'), import('./config.js'),
-        import('./highlight.js'), import('./figure.js'),
+        import('./highlight.js'), import('./figure.js'), import('./roam.js'),
       ]);
-      mods = { LiveSession, PROFILE, MAX_SESSION_MS, hl, FigureView };
+      mods = { LiveSession, PROFILE, MAX_SESSION_MS, hl, FigureView, Roamer };
       ui = new ConciergeUI({
         onMic: () => startMic(),
         onText: (t) => session?.sendText(t),
@@ -58,15 +61,29 @@ function init() {
     }
     if (session) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Very wide screens: the figure roams the page and the panel shrinks to a
+    // control pill. Otherwise the panel, docked in the right margin from 1080px
+    // (assistant.css). The mode holds for the whole session.
+    const roam = window.matchMedia('(min-width: 1200px)').matches;
     ui.open();
-    showFigure(m, reduced);
-    // Wide screens dock the guide in the right margin (assistant.css).
-    document.body.classList.add('concierge-docked');
+    if (roam) {
+      document.body.classList.add('concierge-roam');
+      startRoam(m, reduced);
+    } else {
+      showFigure(m, reduced);
+      document.body.classList.add('concierge-docked');
+    }
     setState('connecting');
     const marks = new m.hl.Highlighter({
       smooth: !reduced,
-      // The figure points as a named project lights up.
-      onProject: () => view?.point(),
+      // The figure points as a named project lights up. Roaming, it first
+      // jumps over to the card and points once it lands.
+      onProject: (id) => {
+        if (roamer) roamer.anchorTo(document.getElementById(`proj-${id}`), 'project');
+        else view?.point();
+      },
+      // The scroll tool's target: a section, or a project card.
+      onSection: (el) => roamer?.anchorTo(el, el.matches('.project-card') ? 'project' : 'section'),
     });
     const named = m.hl.projectMatcher(m.PROFILE.projects);
     highlighter = marks;
@@ -76,7 +93,7 @@ function init() {
         if (s === 'listening' || s === 'idle') marks.quiet();
         else marks.hold();
       },
-      onCaption: (who, text) => ui.setCaption(who, who === 'ai' ? m.hl.cleanCaption(text) : text),
+      onCaption: (who, text) => caption(who, who === 'ai' ? m.hl.cleanCaption(text) : text),
       // Light up each project as the guide says its name.
       onSpeech: (text, lead) => named(text).forEach((id) => marks.project(id, lead)),
       onTurnComplete: () => {
@@ -87,7 +104,7 @@ function init() {
         if (a.action === 'scroll') marks.section(a.domId);
         if (a.action === 'downloadCV') window.open(m.PROFILE.cvUrl, '_blank');
       },
-      onError: (msg) => ui.setCaption('ai', 'sorry, something went wrong: ' + msg),
+      onError: (msg) => caption('ai', 'sorry, something went wrong: ' + msg),
     });
     if (!reduced) feedLevel();
     try {
@@ -97,28 +114,65 @@ function init() {
       session?.close();
       session = null;
       stopLevel();
-      view?.setState('idle'); // not left thinking after a failed connection
-      ui.setCaption('ai', 'could not connect right now. try again later.');
+      // Not left thinking after a failed connection.
+      if (roamer) roamer.setGuideState('idle', 'idle');
+      else view?.setState('idle');
+      caption('ai', 'could not connect right now. try again later.');
     }
   }
 
   function setState(s) {
     ui.setState(s);
-    view?.setState(FIGURE_LOOPS[s] ?? 'idle');
+    const loop = FIGURE_LOOPS[s] ?? 'idle';
+    // Roaming, the roamer runs the figure (it may be mid-skid).
+    if (roamer) roamer.setGuideState(s, loop);
+    else view?.setState(loop);
+  }
+
+  // The panel's caption stays the accessible live region. Roaming, the same
+  // words show in the figure's speech bubble.
+  function caption(who, text) {
+    ui.setCaption(who, text);
+    roamer?.say(text, who);
   }
 
   // The stick figure above the status line. If its files fail to load, the
   // panel works the same without it and the next open tries again.
   async function showFigure(m, reducedMotion) {
-    if (view) return;
+    if (view && viewMode === 'panel') return;
+    view?.destroy(); // made for roaming: start again in the panel
     const v = new m.FigureView(ui.figureEl, { reducedMotion });
     view = v;
+    viewMode = 'panel';
+    await loadFigure(v);
+  }
+
+  async function loadFigure(v) {
     try {
       await v.load(new URL('./figure/', import.meta.url).href);
     } catch {
       v.destroy();
       if (view === v) view = null;
     }
+  }
+
+  // Roam mode: the figure gets its own box, which each session's roamer takes
+  // over, and drops in beside the hero once its poses have loaded.
+  async function startRoam(m, reducedMotion) {
+    leavingRoamer?.destroy();
+    leavingRoamer = null;
+    let loading = null;
+    if (!view || viewMode !== 'roam') {
+      view?.destroy();
+      view = new m.FigureView(document.createElement('div'), { reducedMotion });
+      viewMode = 'roam';
+      loading = loadFigure(view);
+    }
+    const r = new m.Roamer({ view, reducedMotion });
+    roamer = r;
+    // Don't wait long: without its poses the figure is just missing.
+    await Promise.race([loading, new Promise((done) => setTimeout(done, 1500))]);
+    if (roamer === r) r.enter(document.getElementById('hero'));
   }
 
   // Each frame, hand the figure how loud the guide's voice is so its mouth moves.
@@ -139,7 +193,7 @@ function init() {
       await session.startMic();
       ui.setMicMode(true);
     } catch {
-      ui.setCaption('ai', "mic is blocked — you can still type your question below.");
+      caption('ai', "mic is blocked — you can still type your question below.");
       ui.setMicMode(false);
     }
   }
@@ -151,7 +205,14 @@ function init() {
     session = null;
     highlighter?.clear();
     highlighter = null;
-    document.body.classList.remove('concierge-docked');
+    if (roamer) {
+      // A short hop up and out; the next session cuts it short if it starts first.
+      const r = roamer;
+      roamer = null;
+      leavingRoamer = r;
+      r.leave().then(() => { if (leavingRoamer === r) leavingRoamer = null; });
+    }
+    document.body.classList.remove('concierge-docked', 'concierge-roam');
     if (!ui) return;
     ui.setMicMode(false);
     ui.close();
@@ -174,7 +235,7 @@ function init() {
       input.value = '';
       await start({ currentTarget: input });
       if (session && text) {
-        ui.setCaption('user', text);
+        caption('user', text);
         session.sendText(text);
       } else if (text && ui) {
         ui.input.value = text; // could not connect: keep the question so it can be retried

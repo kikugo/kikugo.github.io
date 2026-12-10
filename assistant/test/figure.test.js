@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseProject, poseAt, blendPose, jointsOf, shortestArc, LOOPS } from '../figure.js';
+import {
+  parseProject, poseAt, blendPose, jointsOf, shortestArc, oneShotTime, oneShotPose, LOOPS, ONE_SHOTS, FIGURES,
+} from '../figure.js';
 
 const docOf = (name) => JSON.parse(readFileSync(new URL(`../figure/${name}.json`, import.meta.url), 'utf8'));
-const projects = Object.fromEntries(LOOPS.map((name) => [name, parseProject(docOf(name))]));
+const projects = Object.fromEntries(FIGURES.map((name) => [name, parseProject(docOf(name))]));
 
 const poseOf = (k) => ({ rootX: k.rootX, rootY: k.rootY, scale: k.scale, angles: k.angles });
 // How far apart two poses are, with angles compared the short way round.
@@ -25,8 +27,10 @@ function mini({ rootX, angle = rootX.map(() => 0), durations }) {
   });
 }
 
-test('each of the five loops parses into one shared skeleton', () => {
-  for (const name of LOOPS) {
+test('all seven files parse into one shared skeleton', () => {
+  assert.equal(FIGURES.length, 7);
+  assert.deepEqual(new Set(FIGURES), new Set(['idle', 'listening', 'thinking', 'talking', 'pointing', 'skid', 'jump']));
+  for (const name of FIGURES) {
     const p = projects[name];
     const doc = docOf(name);
     assert.ok(p.width > 0 && p.height > 0 && p.fps > 0, name);
@@ -43,14 +47,14 @@ test('each of the five loops parses into one shared skeleton', () => {
 });
 
 test('every loop ends on its first key, so it repeats seamlessly', () => {
-  for (const name of LOOPS) {
+  for (const name of FIGURES) {
     const { keys } = projects[name];
     assert.deepEqual(poseOf(keys[keys.length - 1]), poseOf(keys[0]), name);
   }
 });
 
 test('poseAt returns each key exactly at its time', () => {
-  for (const name of LOOPS) {
+  for (const name of FIGURES) {
     for (const k of projects[name].keys) assert.deepEqual(poseAt(projects[name], k.time), poseOf(k), name);
   }
 });
@@ -87,7 +91,7 @@ test('easing never overshoots the keys on either side', () => {
   };
   // Rising data with uneven gaps and a flat stretch, then the wrap back down.
   check(mini({ rootX: [0, 1, 1.1, 1.1, 8, 9, 0], angle: [0, 0.1, 0.5, 0.5, 2, 2.1, 0], durations: [1, 0.2, 3, 1, 0.5, 2] }));
-  for (const name of LOOPS) check(projects[name]);
+  for (const name of FIGURES) check(projects[name]);
 });
 
 test('angles turn the short way, through pi, not back through 0', () => {
@@ -136,4 +140,81 @@ test('parseProject rejects documents it cannot play', () => {
   const orphan = structuredClone(doc);
   orphan.figure_types[0].segments[3].parent_id = 99;
   assert.throws(() => parseProject(orphan), /unknown parent/);
+});
+
+// The standing pose every loop starts from.
+const standing = poseOf(projects.idle.keys[0]);
+// How low the figure's lowest point (its feet) is in a pose.
+const lowest = (p, pose) => Math.max(...jointsOf(p, pose).flatMap((j) => [j.y1, j.y2]));
+
+test('jump is a one-shot that starts and ends on the standing pose', () => {
+  assert.deepEqual(ONE_SHOTS, ['jump']);
+  assert.ok(!LOOPS.includes('jump'));
+  const { keys } = projects.jump;
+  assert.ok(gap(poseOf(keys[0]), standing) < 1e-9);
+  assert.ok(gap(poseOf(keys[keys.length - 1]), standing) < 1e-9);
+  assert.ok(gap(oneShotPose(projects.jump, 0, 900), standing) < 1e-9);
+  assert.ok(gap(oneShotPose(projects.jump, 900, 900), standing) < 1e-9);
+});
+
+test('jump crouches at 20%, takes off at 30% and lands at 80%', () => {
+  const p = projects.jump;
+  const at = (k) => p.keys.find((key) => Math.abs(key.time / p.period - k) < 1e-9);
+  const crouch = at(0.2);
+  const takeOff = at(0.3);
+  const landing = at(0.8);
+  assert.ok(crouch && takeOff && landing);
+  // The hips drop in both crouches while the feet stay on the ground.
+  const ground = lowest(p, standing);
+  for (const key of [crouch, landing]) {
+    assert.ok(key.rootY > standing.rootY + 10);
+    assert.ok(Math.abs(lowest(p, poseOf(key)) - ground) < 2);
+  }
+  // In between, the figure is off the ground.
+  assert.ok(lowest(p, poseAt(p, p.period * 0.5)) < ground - 20);
+});
+
+test('jump moves fast but never skips', () => {
+  const p = projects.jump;
+  const step = 1 / 1000;
+  for (let t = 0; t < p.period; t += step) {
+    const a = poseAt(p, t);
+    const b = poseAt(p, t + step);
+    // Under a pixel and 0.05 rad per millisecond.
+    assert.ok(Math.abs(a.rootX - b.rootX) < 1 && Math.abs(a.rootY - b.rootY) < 1, `root at ${t}`);
+    assert.ok(a.angles.every((x, i) => Math.abs(shortestArc(x - b.angles[i])) < 0.05), `angles at ${t}`);
+  }
+});
+
+test('oneShotTime stretches a one-shot over the duration and holds at both ends', () => {
+  const p = projects.jump;
+  assert.equal(oneShotTime(p, 0, 1000), 0);
+  assert.equal(oneShotTime(p, -50, 1000), 0);
+  assert.equal(oneShotTime(p, 500, 1000), p.period / 2);
+  assert.equal(oneShotTime(p, 1000, 1000), p.period);
+  assert.equal(oneShotTime(p, 5000, 1000), p.period);
+  assert.equal(oneShotTime(p, NaN, 1000), 0);
+  assert.equal(oneShotTime(p, 10, 0), p.period); // nothing to play: already over
+  // Stretched to 900 ms, the take-off and landing come 30% and 80% of the way in.
+  assert.ok(Math.abs(oneShotTime(p, 270, 900) - p.keys[2].time) < 1e-9);
+  assert.ok(Math.abs(oneShotTime(p, 720, 900) - p.keys[4].time) < 1e-9);
+  // The same moment of the jump at any duration.
+  assert.ok(Math.abs(oneShotTime(p, 350, 700) - oneShotTime(p, 650, 1300)) < 1e-12);
+});
+
+test('oneShotPose ends on the last key instead of wrapping to the first', () => {
+  const p = mini({ rootX: [0, 5, 10], durations: [1, 1] });
+  assert.equal(oneShotPose(p, 1000, 1000).rootX, 10);
+  assert.equal(oneShotPose(p, 3000, 1000).rootX, 10);
+  assert.equal(oneShotPose(p, 0, 1000).rootX, 0);
+  assert.ok(Math.abs(oneShotPose(p, 500, 1000).rootX - 5) < 1e-9);
+});
+
+test('skid is a loop the figure can switch to like any state', () => {
+  assert.ok(LOOPS.includes('skid'));
+  const p = projects.skid;
+  assert.ok(p.period > 0);
+  // Feet stay on the ground while it glides.
+  const ground = lowest(projects.idle, standing);
+  for (const k of p.keys) assert.ok(Math.abs(lowest(p, poseOf(k)) - ground) < 10);
 });
