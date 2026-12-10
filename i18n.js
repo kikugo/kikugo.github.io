@@ -79,11 +79,11 @@
     'opens your mail app': 'ouvre votre messagerie',
     'your name, company': 'votre nom, entreprise',
     "What's this about?": "C'est à quel sujet ?",
-    'Hi Karthik, we have an AI engineering role that fits your work...':
-      'Bonjour Karthik, nous avons un poste d’ingénieur IA qui correspond à votre profil...',
+    'Hi Karthik, I wanted to ask you about...': 'Bonjour Karthik, je voulais vous parler de...',
     'Contact': 'Contact',
-    'Get in Touch': 'Me contacter',
-    'Interested in collaborating? Feel free to reach out.': "Envie de collaborer ? N'hésitez pas à m'écrire.",
+    'say hi': 'écrivez-moi',
+    "Side projects, a chat about AI, ML or deep learning, a job opening, a question you're stuck on, or anything else. My inbox is always open.":
+      "Un projet perso, une discussion sur l'IA, le ML ou le deep learning, une offre d'emploi, une question qui vous bloque, ou autre chose : ma boîte mail est toujours ouverte.",
 
     // ---- research ----
     '← karthik': '← karthik',
