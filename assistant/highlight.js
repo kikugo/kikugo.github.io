@@ -17,6 +17,9 @@ const EXTRA_NAMES = {
   medquery: ['med query'],
 };
 
+// Seconds to light a project before the audio queued ahead of its name runs out.
+const EARLY = 0.8;
+
 export const norm = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
 /** Returns a function that, given the transcript so far, lists project ids newly named in it. */
@@ -60,16 +63,18 @@ export class Highlighter {
     this.clearTimer = 0;
   }
 
-  // A project the guide just named. Lights up `lead` seconds from now, when the
-  // audio reaches it.
+  // A project the guide just named. Lights up when the audio reaches it: `lead`
+  // is how much audio is queued ahead of these words. Measured live, that runs
+  // about a second past the start of the name, so light up 0.8 s sooner.
   project(id, lead = 0) {
+    const delay = Math.max(0, lead - EARLY);
     const domId = `proj-${id}`;
     this.spoken.add(domId);
     const t = setTimeout(() => {
       this.timers.delete(t);
       const el = document.getElementById(domId);
       if (el) this._show(el, 'concierge-highlight');
-    }, Math.min(lead, 8) * 1000);
+    }, Math.min(delay, 8) * 1000);
     this.timers.add(t);
   }
 
