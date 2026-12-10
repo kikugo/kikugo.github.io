@@ -1,5 +1,5 @@
 :root {
-  --concierge-accent: #6366f1;
+  --concierge-accent: #4ade80;
 }
 .concierge-trigger {
   display: inline-flex; align-items: center; gap: 0.5rem;
@@ -27,7 +27,7 @@
 }
 .concierge-orb {
   width: 72px; height: 72px; border-radius: 50%; margin: 0 auto;
-  background: radial-gradient(circle at 30% 30%, var(--concierge-accent), #1e1b4b);
+  background: radial-gradient(circle at 30% 30%, var(--concierge-accent), #052e16);
   transition: transform 0.2s ease; }
 .concierge-panel[data-state="speaking"] .concierge-orb { transform: scale(1.12); }
 .concierge-panel[data-state="listening"] .concierge-orb { transform: scale(1.04); }
@@ -43,6 +43,7 @@
 .concierge-textbar input {
   flex: 1; background: var(--bg, #0a0a0a); color: var(--text, #fafafa);
   border: 1px solid var(--border, #262626); border-radius: 999px; padding: 0.5rem 0.9rem; font: inherit; }
+.concierge-textbar input:focus-visible { outline: 2px solid var(--text, #fafafa); outline-offset: 2px; }
 .concierge-textbar button {
   border: 1px solid var(--border, #262626); background: transparent;
   color: var(--text, #fafafa); border-radius: 999px; padding: 0.5rem 0.9rem; cursor: pointer; font: inherit;
@@ -66,4 +67,21 @@
 .concierge-link:hover .concierge-arrow { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) {
   .concierge-arrow { transition: none; }
+}
+
+/* Wide screens: the guide docks in the right margin, and the page and dock slide
+   left only as far as they must to clear it (none at all past about 1430px). */
+@media (min-width: 1080px) {
+  .concierge-overlay { top: 1rem; bottom: 1rem; right: 1rem; width: 340px; }
+  .concierge-panel { height: 100%; max-height: none; box-shadow: none; }
+  .concierge-overlay[data-open="true"] .concierge-panel { animation: concierge-dock-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .concierge-caption { flex: 1; overflow-y: auto; text-align: left; }
+  main, .dock { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  body.concierge-docked main,
+  body.concierge-docked .dock { transform: translateX(min(0px, calc(50vw - 716px))); }
+}
+@keyframes concierge-dock-in { from { transform: translateX(calc(100% + 1rem)); } }
+@media (prefers-reduced-motion: reduce) {
+  main, .dock { transition: none; }
+  .concierge-overlay[data-open="true"] .concierge-panel { animation: none; }
 }

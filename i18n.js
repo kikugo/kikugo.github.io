@@ -9,7 +9,7 @@
     // ---- home ----
     'hi, karthik here': 'salut, ici karthik',
     'y/o AI Engineer in Paris building LLM and agentic systems': 'ans, ingénieur IA à Paris, je construis des systèmes LLM et agentiques',
-    'ask my ai about me <span class="concierge-arrow" aria-hidden="true">→</span>': 'interroger mon IA sur moi <span class="concierge-arrow" aria-hidden="true">→</span>',
+    'Ask my AI about my work': 'Interrogez mon IA sur mon travail',
     'about': 'à propos',
     "I'm doing my M.Sc. in AI Systems at EPITA, Paris. Before this I spent about three years building production LLM and machine learning systems at startups.":
       "Je fais mon M.Sc. en systèmes d'IA à l'EPITA, à Paris. Avant cela, j'ai passé environ trois ans à construire des systèmes LLM et de machine learning en production dans des startups.",
@@ -191,6 +191,7 @@
       if (!el.dataset.i18nPh) el.dataset.i18nPh = el.placeholder;
       const en = el.dataset.i18nPh;
       el.placeholder = lang === 'fr' && FR[norm(en)] ? FR[norm(en)] : en;
+      if (el.hasAttribute('data-i18n-label')) el.setAttribute('aria-label', el.placeholder);
     });
     document.documentElement.lang = lang;
     document.querySelectorAll('.lang-switch button').forEach((b) =>

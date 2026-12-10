@@ -98,6 +98,119 @@
   })();
 
   // ---------------------------------------------------------------------------
+  // Stack filter for the projects section. Each card lists its full stack in
+  // data-stack: its tags plus what its repo's dependency files show. Python is
+  // in every project, so it is not a filter. Skills that appear in a stack
+  // become links that jump to the projects, already filtered.
+  // ---------------------------------------------------------------------------
+  (function stackFilter() {
+    const section = document.getElementById('projects');
+    const cards = section ? [...section.querySelectorAll('.project-card[data-stack]')] : [];
+    if (!cards.length) return;
+    const stackOf = (card) => card.dataset.stack.split(',').map((s) => s.trim());
+    const count = {};
+    cards.forEach((card) => stackOf(card).forEach((s) => { count[s] = (count[s] || 0) + 1; }));
+    const skills = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b));
+    const singles = skills.filter((s) => count[s] === 1).length;
+    const moreTitle = section.querySelector('.more-title');
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const bar = document.createElement('div');
+    bar.className = 'stack-filter';
+    bar.setAttribute('role', 'group');
+    const status = document.createElement('p');
+    status.className = 'sr-only';
+    status.setAttribute('aria-live', 'polite');
+    section.querySelector('h2').after(bar, status);
+
+    let current = null;
+    let open = false;
+
+    function chip(key, label, n) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'stack-chip';
+      b.dataset.key = key;
+      b.textContent = label;
+      if (n != null) {
+        const c = document.createElement('span');
+        c.textContent = n;
+        b.append(c);
+      }
+      return b;
+    }
+
+    function draw(focusKey) {
+      const fr = lang() === 'fr';
+      bar.setAttribute('aria-label', fr ? 'Filtrer les projets par technologie' : 'Filter projects by stack');
+      const all = chip('', fr ? 'tout' : 'all', cards.length);
+      all.setAttribute('aria-pressed', String(!current));
+      all.addEventListener('click', () => set(null, ''));
+      bar.replaceChildren(all);
+      skills.filter((s) => open || count[s] > 1 || s === current).forEach((s) => {
+        const b = chip(s, s, count[s]);
+        b.setAttribute('aria-pressed', String(s === current));
+        b.addEventListener('click', () => set(s === current ? null : s, s));
+        bar.append(b);
+      });
+      if (singles) {
+        const toggle = chip('+', open ? (fr ? 'moins' : 'fewer') : `+ ${singles} ${fr ? 'de plus' : 'more'}`);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.addEventListener('click', () => { open = !open; draw('+'); });
+        bar.append(toggle);
+      }
+      if (focusKey != null) bar.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+    }
+
+    function set(skill, focusKey) {
+      current = skill;
+      let shown = 0;
+      cards.forEach((card) => {
+        const hit = !skill || stackOf(card).includes(skill);
+        card.hidden = !hit;
+        if (hit) shown++;
+        card.querySelectorAll('.stack-added').forEach((t) => t.remove());
+        card.querySelectorAll('.is-hit').forEach((t) => t.classList.remove('is-hit'));
+        if (!skill || !hit) return;
+        const tags = card.querySelector('.project-tags');
+        const visible = [...tags.querySelectorAll('.project-tag')].find((t) => t.textContent === skill);
+        if (visible) {
+          visible.classList.add('is-hit');
+        } else {
+          const t = document.createElement('span');
+          t.className = 'project-tag stack-added is-hit';
+          t.textContent = skill;
+          tags.prepend(t);
+        }
+      });
+      if (moreTitle) moreTitle.hidden = !cards.some((c) => !c.hidden && c.closest('.projects.more'));
+      const fr = lang() === 'fr';
+      status.textContent = !skill ? '' : fr
+        ? `${shown} projet${shown > 1 ? 's' : ''} avec ${skill}`
+        : `${shown} project${shown === 1 ? '' : 's'} use${shown === 1 ? 's' : ''} ${skill}`;
+      draw(focusKey);
+    }
+
+    document.querySelectorAll('#skills .skill-tag').forEach((tag) => {
+      const skill = tag.textContent.trim();
+      if (!count[skill]) return;
+      const link = document.createElement('a');
+      link.href = '#projects';
+      link.className = tag.className;
+      link.textContent = skill;
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        set(skill);
+        section.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+      });
+      tag.replaceWith(link);
+    });
+
+    draw();
+    onLangChange(() => set(current));
+  })();
+
+  // ---------------------------------------------------------------------------
   // Compose-style contact box. Nothing is sent from the page: "send" opens the
   // visitor's own mail app with the fields filled in.
   // ---------------------------------------------------------------------------
